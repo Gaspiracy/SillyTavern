@@ -590,10 +590,27 @@ function buildShell() {
 }
 
 function scheduleRender() {
-    window.requestAnimationFrame(render);
+    window.requestAnimationFrame(() => {
+        try {
+            render();
+        } catch (error) {
+            console.error('Transmitter AI render failed', error);
+        }
+    });
 }
 
-buildShell();
+try {
+    buildShell();
+    // The shell covers the viewport, so SillyTavern's black preloader no
+    // longer needs to hide unstyled content. Remove it so a slow init
+    // cannot leave a blank black screen after sign-in.
+    document.getElementById('preloader')?.remove();
+} catch (error) {
+    console.error('Transmitter AI shell failed to build; falling back to native SillyTavern', error);
+    document.querySelector('#transmitter-shell')?.remove();
+    document.querySelector('.tx-bottom-nav')?.remove();
+    document.body.classList.remove('transmitter-shell', 'tx-chat-open');
+}
 eventSource.on(event_types.APP_READY, scheduleRender);
 eventSource.on(event_types.CHAT_CHANGED, scheduleRender);
 eventSource.on(event_types.CHARACTER_EDITED, scheduleRender);
