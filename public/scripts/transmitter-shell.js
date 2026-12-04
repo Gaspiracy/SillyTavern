@@ -7,6 +7,7 @@ const state = {
     filter: 'all',
     query: '',
     selectedKey: '',
+    activeTool: '',
 };
 
 const toolActions = [
@@ -20,7 +21,20 @@ const toolActions = [
     { id: 'external-import', label: 'External Import', icon: 'fa-cloud-arrow-down', note: 'Import content from an external URL.', action: () => openCharacterPanel('#external_import_button') },
     { id: 'export', label: 'Export Current', icon: 'fa-file-export', note: 'Export the selected character when one is open.', action: () => clickNative('#export_button') },
     { id: 'settings', label: 'Settings', icon: 'fa-user-cog', note: 'User settings, themes, account, and power options.', target: '#user-settings-button > .drawer-toggle' },
+    { id: 'backgrounds', label: 'Backgrounds', icon: 'fa-panorama', note: 'Chat backgrounds and scene images.', target: '#backgrounds-drawer-toggle' },
 ];
+
+const drawerTitles = {
+    'left-nav-panel': { title: 'Prompts', toggle: '#ai-config-button > .drawer-toggle' },
+    'rm_api_block': { title: 'API Connections', toggle: '#sys-settings-button > .drawer-toggle' },
+    'AdvancedFormatting': { title: 'Formatting', toggle: '#advanced-formatting-button > .drawer-toggle' },
+    'WorldInfo': { title: 'Lorebooks', toggle: '#WI-SP-button > .drawer-toggle' },
+    'user-settings-block': { title: 'Settings', toggle: '#user-settings-button > .drawer-toggle' },
+    'Backgrounds': { title: 'Backgrounds', toggle: '#backgrounds-drawer-toggle' },
+    'rm_extensions_block': { title: 'Extensions', toggle: '#extensions-settings-button > .drawer-toggle' },
+    'PersonaManagement': { title: 'Personas', toggle: '#persona-management-button > .drawer-toggle' },
+    'right-nav-panel': { title: 'Characters', toggle: '#unimportantYes' },
+};
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -128,14 +142,120 @@ function openCharacterPanel(thenSelector = '') {
     }, 80);
 }
 
+function toolById(id) {
+    return toolActions.find(tool => tool.id === id);
+}
+
+function launchTool(tool) {
+    if (!tool) return;
+    decorateNativeSurfaces();
+    if (tool.action) tool.action();
+    else openDrawer(tool.target);
+    window.setTimeout(decorateNativeSurfaces, 120);
+}
+
+function openTool(tool) {
+    state.activeTool = tool.id;
+    state.view = 'tool';
+    document.body.classList.remove('tx-chat-open');
+    render();
+    window.setTimeout(() => launchTool(tool), 40);
+}
+
+function closeDrawerByToggle(selector) {
+    const toggle = document.querySelector(selector);
+    if (toggle) toggle.click();
+}
+
+function decorateDrawer(drawer) {
+    if (!drawer || drawer.dataset.txDecorated === 'true') return;
+    const info = drawerTitles[drawer.id] || { title: 'Transmitter AI', toggle: '' };
+    drawer.dataset.txDecorated = 'true';
+    drawer.classList.add('tx-native-panel');
+    const header = el('div', 'tx-panel-header');
+    const titleWrap = el('div', 'tx-panel-title');
+    titleWrap.append(el('span', 'tx-logo tx-logo-small', '[transmitter ai]'), el('strong', '', info.title));
+    const close = el('button', 'tx-panel-close', 'Back');
+    close.type = 'button';
+    close.addEventListener('click', () => {
+        if (info.toggle) closeDrawerByToggle(info.toggle);
+        document.body.classList.remove('tx-chat-open');
+        if (state.view === 'tool') state.view = 'library';
+        render();
+    });
+    header.append(titleWrap, close);
+    drawer.prepend(header);
+}
+
+function decorateNativeSurfaces() {
+    document.querySelectorAll('.drawer-content').forEach(decorateDrawer);
+    document.querySelectorAll('.popup, .popup-content, .toast, .context-menu, .list-group, .select2-dropdown, .ui-widget').forEach(node => node.classList.add('tx-native-surface'));
+    document.querySelectorAll('#toast-container .toast').forEach(node => node.classList.add('tx-toast'));
+    syncChatHeader();
+}
+
+function currentChatEntity() {
+    const entities = allEntities();
+    return entities.find(entity => entity.key === state.selectedKey) || sortedByRecent(entities)[0];
+}
+
+function ensureChatHeader() {
+    const sheld = document.querySelector('#sheld');
+    const chat = document.querySelector('#chat');
+    if (!sheld || !chat || document.querySelector('#tx-chat-header')) return;
+    const header = el('div', 'tx-chat-header');
+    header.id = 'tx-chat-header';
+    header.innerHTML = `
+        <button class="tx-chat-back" type="button"><i class="fa-solid fa-arrow-left"></i><span>Library</span></button>
+        <div class="tx-chat-identity"><img alt=""><div><strong></strong><small>Transmitter AI chat</small></div></div>
+        <div class="tx-chat-actions">
+            <button type="button" data-tx-chat-action="character">Character</button>
+            <button type="button" data-tx-chat-action="lore">Lore</button>
+            <button type="button" data-tx-chat-action="api">API</button>
+            <button type="button" data-tx-chat-action="settings">Settings</button>
+        </div>
+    `;
+    sheld.insertBefore(header, chat);
+    header.querySelector('.tx-chat-back')?.addEventListener('click', () => setView('home'));
+    header.querySelectorAll('[data-tx-chat-action]').forEach(button => {
+        button.addEventListener('click', () => {
+            const action = button.dataset.txChatAction;
+            if (action === 'character') openCharacterPanel();
+            if (action === 'lore') openTool(toolById('lorebooks'));
+            if (action === 'api') openTool(toolById('api'));
+            if (action === 'settings') openTool(toolById('settings'));
+        });
+    });
+}
+
+function syncChatHeader() {
+    ensureChatHeader();
+    const header = document.querySelector('#tx-chat-header');
+    if (!header) return;
+    const entity = currentChatEntity();
+    const img = header.querySelector('.tx-chat-identity img');
+    const name = header.querySelector('.tx-chat-identity strong');
+    if (img && entity && img.getAttribute('src') !== entity.avatar) img.src = entity.avatar;
+    const nextName = entity?.name || 'Transmitter AI';
+    if (name && name.textContent !== nextName) name.textContent = nextName;
+}
+
 function createCharacter() {
+    decorateNativeSurfaces();
     openDrawer('#unimportantYes');
-    window.setTimeout(() => clickNative('#rm_button_create'), 80);
+    window.setTimeout(() => {
+        clickNative('#rm_button_create');
+        decorateNativeSurfaces();
+    }, 80);
 }
 
 function createGroup() {
+    decorateNativeSurfaces();
     openDrawer('#unimportantYes');
-    window.setTimeout(() => clickNative('#rm_button_group_chats'), 80);
+    window.setTimeout(() => {
+        clickNative('#rm_button_group_chats');
+        decorateNativeSurfaces();
+    }, 80);
 }
 
 async function openEntity(entity) {
@@ -148,17 +268,13 @@ async function openEntity(entity) {
     } else {
         await selectCharacterById(entity.id);
     }
+    decorateNativeSurfaces();
     render();
 }
 
 function setView(view) {
     state.view = view;
-    document.body.classList.toggle('tx-chat-open', view === 'chats');
-    if (view === 'create') {
-        createCharacter();
-        state.view = 'home';
-        document.body.classList.remove('tx-chat-open');
-    }
+    document.body.classList.remove('tx-chat-open');
     syncNav();
     render();
 }
@@ -226,12 +342,61 @@ function toolGrid() {
         button.type = 'button';
         const icon = el('i', `fa-solid ${tool.icon}`);
         button.append(icon, el('strong', '', tool.label), el('span', '', tool.note));
-        button.addEventListener('click', () => {
-            if (tool.action) tool.action();
-            else openDrawer(tool.target);
-        });
+        button.addEventListener('click', () => openTool(tool));
         wrap.append(button);
     });
+    return wrap;
+}
+
+function chatList(entities) {
+    const recent = sortedByRecent(entities);
+    if (!recent.length) return el('div', 'tx-empty', 'No chats yet. Create a character or group to start transmitting.');
+    const wrap = el('div', 'tx-chat-list');
+    recent.forEach(entity => {
+        const button = el('button', 'tx-chat-row');
+        button.type = 'button';
+        const img = el('img');
+        img.src = entity.avatar;
+        img.alt = entity.name;
+        const text = el('span', 'tx-chat-row-text');
+        text.append(el('strong', '', entity.name), el('small', '', entity.description || (entity.kind === 'group' ? 'Group chat' : 'Character chat')));
+        button.append(img, text, el('span', 'tx-chat-row-meta', entity.kind === 'group' ? 'Group' : 'Chat'));
+        button.addEventListener('click', () => openEntity(entity));
+        wrap.append(button);
+    });
+    return wrap;
+}
+
+function createPage() {
+    const wrap = el('div', 'tx-create-grid');
+    const character = el('button', 'tx-create-card');
+    character.type = 'button';
+    character.append(el('i', 'fa-solid fa-user-plus'), el('strong', '', 'Create Character'), el('span', '', 'Build a new character with Transmitter styling.'));
+    character.addEventListener('click', createCharacter);
+    const group = el('button', 'tx-create-card');
+    group.type = 'button';
+    group.append(el('i', 'fa-solid fa-users'), el('strong', '', 'Create Group'), el('span', '', 'Make a group chat where characters can talk together.'));
+    group.addEventListener('click', createGroup);
+    wrap.append(character, group);
+    return wrap;
+}
+
+function toolPage(tool) {
+    const wrap = el('div', 'tx-tool-page');
+    const head = el('div', 'tx-tool-page-head');
+    head.append(el('i', `fa-solid ${tool.icon}`));
+    const text = el('div');
+    text.append(el('h1', '', tool.label), el('p', '', tool.note));
+    head.append(text);
+    const actions = el('div', 'tx-tool-page-actions');
+    const open = el('button', 'tx-primary-btn', `Open ${tool.label}`);
+    open.type = 'button';
+    open.addEventListener('click', () => launchTool(tool));
+    const back = el('button', 'tx-secondary-btn', 'Back to Library');
+    back.type = 'button';
+    back.addEventListener('click', () => setView('library'));
+    actions.append(open, back);
+    wrap.append(head, actions, el('div', 'tx-empty', 'This opens the full Transmitter panel for this tool. The controls underneath stay connected to your characters, chats, and settings.'));
     return wrap;
 }
 
@@ -273,10 +438,16 @@ function renderToolsPanel(entities) {
         const open = el('button', 'tx-primary-btn', selected.kind === 'group' ? 'Open Group' : 'Continue Chat');
         open.type = 'button';
         open.addEventListener('click', () => openEntity(selected));
-        detail.append(open);
+        const edit = el('button', 'tx-secondary-btn', 'Edit Character');
+        edit.type = 'button';
+        edit.addEventListener('click', () => openCharacterPanel());
+        const lore = el('button', 'tx-secondary-btn', 'Lorebooks');
+        lore.type = 'button';
+        lore.addEventListener('click', () => openTool(toolById('lorebooks')));
+        detail.append(open, edit, lore);
         panel.append(detail);
     }
-    panel.append(section('Library Tools', 'Same SillyTavern tools, simpler doorway', toolGrid()));
+    panel.append(section('Library Tools', 'Transmitter panels for every heavy tool', toolGrid()));
 }
 
 function renderMain() {
@@ -286,9 +457,28 @@ function renderMain() {
     const all = allEntities();
     main.replaceChildren();
 
+    if (state.view === 'tool') {
+        const tool = toolById(state.activeTool) || toolActions[0];
+        main.append(toolPage(tool));
+        main.append(section('All Tools', 'Every heavy tool in Transmitter style', toolGrid()));
+        return;
+    }
+
+    if (state.view === 'chats') {
+        main.append(section('Chats', 'Recent conversations first', chatList(entities)));
+        return;
+    }
+
+    if (state.view === 'create') {
+        main.append(section('Create', 'Start something new', createPage()));
+        main.append(section('Import', 'Bring existing characters into Transmitter AI', toolGrid()));
+        return;
+    }
+
     if (state.view === 'library' || state.view === 'more') {
         main.append(section(state.view === 'library' ? 'Library' : 'More', 'Personas, lorebooks, prompts, extensions, API, import/export, settings', toolGrid()));
         main.append(section('Your Characters', `${all.filter(entity => entity.kind === 'character').length} characters`, grid(entities.filter(entity => entity.kind === 'character'), 'No characters match this view yet.')));
+        main.append(section('Groups', 'Group chats and multi-character scenes', grid(entities.filter(entity => entity.kind === 'group'), 'No groups yet. Create a group from the Create tab.')));
         return;
     }
 
@@ -321,7 +511,7 @@ function renderMain() {
     else continueRow.append(el('div', 'tx-empty', 'No recent chats yet. Pick a character below or create one.'));
     main.append(section('Continue', 'Pick up where you left off', continueRow));
 
-    main.append(section('Favorites', 'Starred characters and groups', grid(entities.filter(entity => entity.fav), 'No favorites yet. Star a character in SillyTavern and it will show here.')));
+    main.append(section('Favorites', 'Starred characters and groups', grid(entities.filter(entity => entity.fav), 'No favorites yet. Star a character in Transmitter AI and it will show here.')));
     main.append(section('Your Characters', `${entities.filter(entity => entity.kind === 'character').length} shown`, grid(entities.filter(entity => entity.kind === 'character'), 'No characters found. Create or import one to get started.')));
     main.append(section('Groups', 'Group chats stay available', grid(entities.filter(entity => entity.kind === 'group'), 'No groups yet. Create a group when you want characters talking together.')));
     main.append(section('Recently Added', 'Newest first', grid(sortedByRecent(entities).slice(0, 12), 'Nothing recent yet.')));
@@ -333,6 +523,7 @@ function render() {
     renderToolsPanel(entities);
     renderMain();
     syncNav();
+    decorateNativeSurfaces();
 }
 
 function buildShell() {
@@ -391,7 +582,7 @@ function buildShell() {
         }
         render();
     });
-    shell.querySelector('#tx-create-top')?.addEventListener('click', createCharacter);
+    shell.querySelector('#tx-create-top')?.addEventListener('click', () => setView('create'));
     shell.querySelector('#tx-create-character')?.addEventListener('click', createCharacter);
     shell.querySelector('#tx-create-group')?.addEventListener('click', createGroup);
 
@@ -411,6 +602,9 @@ eventSource.on(event_types.CHARACTER_DELETED, scheduleRender);
 const observer = new MutationObserver(scheduleRender);
 const characterBlock = document.querySelector('#rm_print_characters_block');
 if (characterBlock) observer.observe(characterBlock, { childList: true, subtree: true });
+
+const surfaceObserver = new MutationObserver(() => decorateNativeSurfaces());
+surfaceObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
 window.setTimeout(render, 600);
 window.setTimeout(render, 1800);
