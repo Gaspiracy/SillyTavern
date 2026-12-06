@@ -529,6 +529,7 @@ function render() {
 function buildShell() {
     if (document.querySelector('#transmitter-shell')) return;
     document.body.classList.add('transmitter-shell');
+    document.body.classList.remove('tx-chat-open');
     document.title = 'Transmitter AI';
 
     const shell = el('div');
@@ -586,13 +587,18 @@ function buildShell() {
     shell.querySelector('#tx-create-character')?.addEventListener('click', createCharacter);
     shell.querySelector('#tx-create-group')?.addEventListener('click', createGroup);
 
-    render();
+    try {
+        render();
+    } catch (error) {
+        console.error('Transmitter AI initial render failed; keeping shell visible', error);
+    }
 }
 
 function scheduleRender() {
     window.requestAnimationFrame(() => {
         try {
-            render();
+            if (!document.querySelector('#transmitter-shell')) buildShell();
+            else render();
         } catch (error) {
             console.error('Transmitter AI render failed', error);
         }
@@ -606,10 +612,13 @@ try {
     // cannot leave a blank black screen after sign-in.
     document.getElementById('preloader')?.remove();
 } catch (error) {
-    console.error('Transmitter AI shell failed to build; falling back to native SillyTavern', error);
-    document.querySelector('#transmitter-shell')?.remove();
-    document.querySelector('.tx-bottom-nav')?.remove();
-    document.body.classList.remove('transmitter-shell', 'tx-chat-open');
+    console.error('Transmitter AI shell failed to build', error);
+    if (!document.querySelector('#transmitter-shell')) {
+        document.querySelector('.tx-bottom-nav')?.remove();
+        document.body.classList.remove('transmitter-shell', 'tx-chat-open');
+    } else {
+        document.getElementById('preloader')?.remove();
+    }
 }
 eventSource.on(event_types.APP_READY, scheduleRender);
 eventSource.on(event_types.CHAT_CHANGED, scheduleRender);

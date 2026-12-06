@@ -19,8 +19,11 @@ body.transmitter-shell {
 }
 
 body.transmitter-shell #top-bar {
-    background: rgba(7, 9, 12, 0.92) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    height: 0 !important;
+    background: transparent !important;
+    border-bottom: 0;
+    box-shadow: none;
+    pointer-events: none;
 }
 
 body.transmitter-shell #top-settings-holder {
@@ -34,20 +37,17 @@ body.transmitter-shell #top-settings-holder .drawer {
 }
 
 body.transmitter-shell #top-settings-holder .drawer-icon {
-    color: var(--tx-muted);
-    opacity: 0.82;
+    display: none !important;
 }
 
-body.transmitter-shell #top-settings-holder .drawer-icon:hover,
-body.transmitter-shell #top-settings-holder .drawer-icon.openIcon {
-    color: var(--tx-orange-2);
-    opacity: 1;
+body.transmitter-shell #top-settings-holder .drawer-content {
+    pointer-events: auto;
 }
 
 #transmitter-shell {
     position: fixed;
-    inset: var(--topBarBlockSize, 44px) 0 0 0;
-    z-index: 2500;
+    inset: 0;
+    z-index: 3100;
     color: var(--tx-text);
     background:
         radial-gradient(circle at 18% 0%, rgba(255, 122, 47, 0.10), transparent 34rem),
@@ -350,7 +350,7 @@ body.transmitter-shell #top-settings-holder .drawer-icon.openIcon {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 2600;
+    z-index: 3200;
     height: var(--tx-bottom-nav-height);
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -540,20 +540,10 @@ body.transmitter-shell #top-bar {
     z-index: 2700;
 }
 
-body.transmitter-shell.tx-chat-open #top-bar::before {
-    content: "[transmitter ai]";
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-family: "Courier New", Courier, monospace;
-    font-weight: 700;
-    color: var(--tx-orange);
-    letter-spacing: 0.02em;
-    pointer-events: none;
-}
-
 body.transmitter-shell #sheld {
+    top: 0 !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
     background: linear-gradient(180deg, rgba(16, 20, 27, 0.96), rgba(7, 9, 12, 0.98)) !important;
     border-left: 1px solid rgba(255, 255, 255, 0.06);
     border-right: 1px solid rgba(255, 255, 255, 0.06);
@@ -1092,9 +1082,9 @@ body.transmitter-shell .warning {
         right: 0 !important;
         width: 100vw !important;
         max-width: 100vw !important;
-        top: var(--topBarBlockSize, 44px) !important;
+        top: 0 !important;
         bottom: var(--tx-bottom-nav-height) !important;
-        max-height: calc(100dvh - var(--topBarBlockSize, 44px) - var(--tx-bottom-nav-height)) !important;
+        max-height: calc(100dvh - var(--tx-bottom-nav-height)) !important;
         border-radius: 18px 18px 0 0 !important;
     }
 
